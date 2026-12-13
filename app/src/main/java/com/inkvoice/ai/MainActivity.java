@@ -533,10 +533,12 @@ public class MainActivity extends Activity {
                 String saved = (String) raw;
                 if (!saved.toLowerCase(Locale.ROOT).contains(query)) continue;
 
-                String foundMode = extractSavedField(saved, "MODE:");
-                String foundTopic = extractSavedField(saved, "TOPIC:");
-                if (foundTopic.isEmpty()) foundTopic = "Untitled topic";
-                if (foundMode.isEmpty()) foundMode = "Notebook";
+                String topicValue = extractSavedField(saved, "TOPIC:");
+                String modeValue = extractSavedField(saved, "MODE:");
+                final String foundTopic = topicValue.isEmpty()
+                    ? "Untitled topic" : topicValue;
+                final String foundMode = modeValue.isEmpty()
+                    ? "Notebook" : modeValue;
 
                 final String savedCopy = saved;
                 String description = foundMode + " • Tap to open saved notes";
