@@ -230,6 +230,10 @@ public class MainActivity extends Activity {
             "Open and organise your saved notes.",
             () -> showNotebooks());
 
+        addCard(content, "⌕  Search by Topic",
+            "Find saved sermons and notes by topic, Bible reference or words.",
+            () -> showTopicSearch());
+
         addCard(content, "♫  Recordings",
             "Listen to your saved audio recordings.",
             () -> showRecordings());
@@ -280,6 +284,11 @@ public class MainActivity extends Activity {
                 ? "Your Sermon Notebook"
                 : "Your Personal Notebook",
             19, GOLD, true));
+
+        if (selectedMode.equals("Church Mode")) {
+            addButton(content, "⌕ Search previous sermons by topic",
+                () -> showTopicSearch());
+        }
 
         topicInput = new EditText(this);
         topicInput.setSingleLine(true);
@@ -474,6 +483,110 @@ public class MainActivity extends Activity {
             14, GREY, false));
 
         showSavedNotes(content);
+    }
+
+    private void showTopicSearch() {
+        startPage("Search by Topic");
+
+        content.addView(text(
+            "Search saved sermons and notebooks by topic, Bible reference or any words in the notes.",
+            14, GREY, false));
+
+        EditText searchBox = new EditText(this);
+        searchBox.setSingleLine(true);
+        searchBox.setHint("e.g. Living in Abundance or Deuteronomy 28");
+        searchBox.setTextColor(mainText());
+        searchBox.setHintTextColor(GREY);
+        searchBox.setBackground(shape(cardColor(), 12));
+        searchBox.setPadding(dp(12), dp(10), dp(12), dp(10));
+        content.addView(searchBox);
+
+        TextView count = text("Enter a topic, scripture or keyword to search.",
+            13, TEAL, false);
+        content.addView(count);
+
+        LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        content.addView(results);
+
+        Runnable refreshResults = () -> {
+            String query = searchBox.getText().toString()
+                .trim().toLowerCase(Locale.ROOT);
+            results.removeAllViews();
+
+            if (query.isEmpty()) {
+                count.setText("Enter a topic, scripture or keyword to search.");
+                return;
+            }
+
+            Map<String, ?> all = prefs.getAll();
+            ArrayList<String> keys = new ArrayList<>();
+            for (String key : all.keySet()) {
+                if (key.startsWith("note_")) keys.add(key);
+            }
+            Collections.sort(keys, Collections.reverseOrder());
+
+            int matches = 0;
+            for (String key : keys) {
+                Object raw = all.get(key);
+                if (!(raw instanceof String)) continue;
+                String saved = (String) raw;
+                if (!saved.toLowerCase(Locale.ROOT).contains(query)) continue;
+
+                String foundMode = extractSavedField(saved, "MODE:");
+                String foundTopic = extractSavedField(saved, "TOPIC:");
+                if (foundTopic.isEmpty()) foundTopic = "Untitled topic";
+                if (foundMode.isEmpty()) foundMode = "Notebook";
+
+                final String savedCopy = saved;
+                String description = foundMode + " • Tap to open saved notes";
+                addCard(results, foundTopic, description, () -> {
+                    startPage(foundTopic);
+                    content.addView(text(foundMode, 13, TEAL, true));
+                    TextView savedText = text(savedCopy, 15, mainText(), false);
+                    content.addView(savedText);
+                    addButton(content, "Export this result as PDF", () -> {
+                        try {
+                            String filename = ExportManager.exportPdf(
+                                this, "InkVoice AI Notebook", foundTopic,
+                                foundMode, savedCopy);
+                            toast("PDF saved: " + filename);
+                        } catch (Exception e) {
+                            toast("PDF export failed: " + e.getMessage());
+                        }
+                    });
+                });
+                matches++;
+            }
+
+            count.setText(matches + (matches == 1
+                ? " matching saved notebook"
+                : " matching saved notebooks"));
+            if (matches == 0) {
+                results.addView(text(
+                    "No saved notes matched. Save the notebook first, then search again.",
+                    14, GREY, false));
+            }
+        };
+
+        searchBox.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start,
+                    int countBefore, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start,
+                    int before, int countAfter) { refreshResults.run(); }
+            @Override public void afterTextChanged(Editable e) {}
+        });
+    }
+
+    private String extractSavedField(String saved, String field) {
+        if (saved == null) return "";
+        String[] lines = saved.split("\\n");
+        for (String line : lines) {
+            if (line.startsWith(field)) {
+                return line.substring(field.length()).trim();
+            }
+        }
+        return "";
     }
 
     private void showSavedNotes(LinearLayout box) {
